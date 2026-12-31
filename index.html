@@ -48,6 +48,8 @@ main {
 }
 #board:focus { outline: none; }
 #board:focus-visible { outline: 4px solid var(--navy); outline-offset: 2px; }
+.deep.board-wrap { width: min(calc(100vw - 408px), calc((100dvh - 48px) * 1.06), 860px); }
+.deep #board { border: 0; border-radius: 0; box-shadow: none; overflow: visible; }
 .grid { stroke: #5f8f4d; stroke-width: 2.5; fill: none; stroke-linecap: round; stroke-linejoin: round; }
 .river { font: 700 27px var(--kai); fill: #1d5f86; }
 .file { font: 14px var(--ui); fill: #48703a; text-anchor: middle; }
@@ -62,6 +64,11 @@ main {
 .playable .piece.mine:hover .bob { transform: scale(1.07); }
 .selected .bob { animation: wiggle .7s ease-in-out infinite; }
 @keyframes wiggle { 0%, 100% { transform: scale(1.12) rotate(-5deg); } 50% { transform: scale(1.12) rotate(5deg); } }
+.deep .playable .piece.mine:hover .bob { transform: translateY(-4px); }
+.deep .selected .bob { animation-name: float; }
+@keyframes float { 0%, 100% { transform: translateY(-11px) rotate(-4deg); } 50% { transform: translateY(-15px) rotate(4deg); } }
+.deep .hop .bob { animation: hop .3s ease-out; }
+@keyframes hop { 45% { transform: translateY(-30px); } }
 .dot { fill: var(--sun); stroke: var(--sun-dark); stroke-width: 2; stroke-linejoin: round; }
 .take-under { fill: none; stroke: var(--sun-dark); stroke-width: 8; }
 .take { fill: none; stroke: var(--sun); stroke-width: 5; }
@@ -117,6 +124,7 @@ button.primary:hover:not(:disabled) { background: #b92f26; }
 #moves li span:first-child, #moves .empty { color: var(--muted); }
 #moves .empty { display: block; }
 .options { background: var(--card); border-radius: 14px; padding: 6px 12px; }
+.looks { flex-wrap: wrap; gap: 6px 12px; }
 .options label { display: flex; align-items: center; gap: 8px; }
 .options select { min-height: 36px; padding: 2px 8px; border-radius: 10px; }
 input { accent-color: var(--red); width: 19px; height: 19px; margin: 0; flex: none; }
@@ -142,7 +150,7 @@ dialog .buttons { display: flex; justify-content: flex-end; gap: 10px; margin-to
 
 @media (max-width: 820px) {
   main { grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 10px; }
-  .board-wrap { justify-self: center; width: min(100%, 620px); }
+  .board-wrap, .deep.board-wrap { justify-self: center; width: min(100%, 620px); }
   .panel { max-height: none; }
   .panel header { display: none; }
   .status { background: var(--card); border-radius: 18px; padding: 8px 14px; min-height: 66px; }
@@ -151,6 +159,8 @@ dialog .buttons { display: flex; justify-content: flex-end; gap: 10px; margin-to
 @media (prefers-reduced-motion: reduce) {
   .piece, .bob { transition: none; }
   .selected .bob { animation: none; transform: scale(1.12); }
+  .deep .selected .bob { animation: none; transform: translateY(-12px); }
+  .deep .hop .bob { animation: none; }
 }
 </style>
 </head>
@@ -177,7 +187,8 @@ dialog .buttons { display: flex; justify-content: flex-end; gap: 10px; margin-to
       <select id="level"></select>
     </div>
     <ol id="moves" tabindex="0" aria-label="Move list"></ol>
-    <div class="row options">
+    <div class="row options looks">
+      <label>View <select id="view"><option value="3d">3D</option><option value="flat">Flat</option></select></label>
       <label>Pieces <select id="style">
         <option value="animals">Animals</option><option value="chinese">Chinese</option><option value="latin">Letters</option>
       </select></label>
@@ -619,7 +630,7 @@ const REASON = {
 };
 const colour = s => s > 0 ? "Red" : "Black";
 
-const settings = { mode: "ai", side: 1, level: 3, style: "animals", sound: true, timer: 0 };
+const settings = { mode: "ai", side: 1, level: 3, style: "animals", sound: true, timer: 0, view: "3d" };
 try { Object.assign(settings, JSON.parse(localStorage.getItem("xiangqi") || "{}")); } catch {}
 const save = () => { try { localStorage.setItem("xiangqi", JSON.stringify(settings)); } catch {} };
 
@@ -659,14 +670,23 @@ const ART = {
   7: team => `<circle cy="4" r="14.5" fill="#ffdd55"/>${eye(-5.5, 2.5)}${eye(5.5, 2.5)}${cheeks(9.5, 7.5)}<path d="M-3.5 5.5Q0 3.5 3.5 5.5L0 10Z" fill="#ff9130"/>
     <path d="M-12.5-3Q-12-16 0-16T12.5-3Q0-7-12.5-3Z" fill="${team}"/><path d="M-15-1.5Q0-8.5 15-1.5" fill="none" stroke-width="2.6"/><circle cy="-17" r="2.6" fill="#ffd23f"/>`
 };
-function pieceArt(p, style = settings.style) {
-  const k = Math.abs(p), rim = p > 0 ? "#cf3a30" : "#323b69", face = p > 0 ? "#ffe4d9" : "#d8e1f8";
-  let s = `<circle r="27" cy="3" fill="${p > 0 ? "#8f211a" : "#1b2145"}"/><circle r="27" fill="${rim}"/><circle r="22.5" fill="${face}"/>`;
+function faceArt(p, style) {
+  const rim = p > 0 ? "#cf3a30" : "#323b69", k = Math.abs(p);
   if (style === "animals")
-    s += `<g stroke="#4a3850" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round">${ART[k](rim)}</g>
+    return `<g stroke="#4a3850" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round">${ART[k](rim)}</g>
       <circle cx="17" cy="17" r="11" fill="${rim}" stroke="#fff" stroke-width="1.5"/><text class="badge" x="17" y="22.5">${HAN[p]}</text>`;
-  else s += style === "latin" ? `<text class="glyph latin" y="10" fill="${rim}">${LETTER[k]}</text>` : `<text class="glyph" y="11" fill="${rim}">${HAN[p]}</text>`;
-  return s;
+  return style === "latin" ? `<text class="glyph latin" y="10" fill="${rim}">${LETTER[k]}</text>` : `<text class="glyph" y="11" fill="${rim}">${HAN[p]}</text>`;
+}
+function pieceArt(p, style = settings.style) {
+  const rim = p > 0 ? "#cf3a30" : "#323b69", face = p > 0 ? "#ffe4d9" : "#d8e1f8";
+  return `<circle r="27" cy="3" fill="${p > 0 ? "#8f211a" : "#1b2145"}"/><circle r="27" fill="${rim}"/><circle r="22.5" fill="${face}"/>` + faceArt(p, style);
+}
+// The 3D view's piece: a thick round block with the same picture on its tilted top.
+function solidArt(p) {
+  const t = p > 0 ? "R" : "B", edge = y => `M-27 ${y}A27 23.2 0 0 0 27 ${y}`;
+  return `<path d="${edge(0)}V${-LIFT}H-27Z" fill="url(#side${t})"/><path d="${edge(-LIFT / 2)}" fill="none" stroke="#fff" stroke-width="1.6" opacity=".3"/>
+    <g transform="translate(0 ${-LIFT}) scale(1 .86)"><circle r="27" fill="url(#rim${t})"/><circle r="22.5" fill="${p > 0 ? "#b02c23" : "#232b52"}"/><circle r="21.8" cy=".9" fill="url(#face${t})"/>
+    ${faceArt(p, settings.style)}<path d="M-22.500-9.500A24.500 24.500 0 0 1 3-24.300" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" opacity=".6"/></g>`;
 }
 const icon = (p, style) => `<svg viewBox="-30 -28 60 60" aria-hidden="true">${pieceArt(p, style)}</svg>`;
 
@@ -731,11 +751,22 @@ function setPaused(on) {
 }
 
 /* ---------- drawing ---------- */
-const xy = s => {
+// In the 3D view every board point goes through project(), so the grid, markers, pieces and taps all agree.
+const BACK = 1600, SIN = .588, COS = .809, LIFT = 14;
+let deep = false;
+function project(x, y) {
+  if (!deep) return [x, y, 1];
+  const v = y - 320, k = BACK / (BACK - v * SIN);
+  return [280 + (x - 280) * k, v * COS * k, k];
+}
+const line = pts => "M" + pts.map(([x, y]) => project(x, y).slice(0, 2).map(v => v.toFixed(1)).join(" ")).join("L");
+const lay = (x, y) => { const [X, Y, k] = project(x, y); return `translate(${X} ${Y}) scale(${k} ${deep ? k * k * COS : 1})`; };
+const flat = s => {
   let r = game.rowOf(s), c = game.colOf(s);
   if (flipped) { r = 9 - r; c = 8 - c; }
   return [40 + c * 60, 50 + r * 60];
 };
+const xy = s => project(...flat(s));
 function el(tag, attrs, parent, text) {
   const e = document.createElementNS(NS, tag);
   for (const k in attrs) e.setAttribute(k, attrs[k]);
@@ -746,26 +777,50 @@ function el(tag, attrs, parent, text) {
 const board = $("board");
 let layerFiles, layerMarks, layerPieces, layerTop;
 function drawBoard() {
+  deep = settings.view === "3d";
+  board.parentNode.classList.toggle("deep", deep);
+  board.setAttribute("viewBox", deep ? "-47 -262 654 616" : "0 0 560 640");
   board.replaceChildren();
-  el("rect", { width: 560, height: 640, fill: "#d8efb4" }, board);
-  for (const y of [50, 470]) el("rect", { x: 220, y, width: 120, height: 120, fill: "#ffeaa3" }, board);
-  const shore = "q10 -7 20 0t20 0".repeat(14), back = "q-10 7 -20 0t-20 0".repeat(14);
-  el("path", { d: `M0 296${shore}V344${back}Z`, fill: "#9adcf2" }, board);
-  el("path", { d: "M36 330q7-5 14 0t14 0M236 306q7-5 14 0t14 0M312 337q7-5 14 0t14 0M496 312q7-5 14 0t14 0", fill: "none", stroke: "#fff", "stroke-width": 3, "stroke-linecap": "round" }, board);
+  if (deep) {
+    const shade = (id, a, b) => `<linearGradient id="${id}"><stop offset="0" stop-color="${a}"/><stop offset=".35" stop-color="${b}"/><stop offset="1" stop-color="${a}"/></linearGradient>`;
+    const top = (id, a, b, y) => `<linearGradient id="${id}" x2=".3" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="${y}" stop-color="${b}"/></linearGradient>`;
+    el("defs", {}, board).innerHTML = shade("sideR", "#7c1912", "#c8372c") + shade("sideB", "#161b3a", "#3c467c")
+      + top("rimR", "#ef6a5c", "#cf3a30", .6) + top("rimB", "#5966a6", "#323b69", .6)
+      + top("faceR", "#fff6f1", "#ffd9ca", 1) + top("faceB", "#f1f5ff", "#c9d5f5", 1) + top("grass", "#cbe8a4", "#def3bd", 1);
+    // A floating slab of meadow: grass on top of earth, stacked downwards for thickness.
+    const rim = [];
+    for (const [cx, cy, a0] of [[534, -4, -90], [534, 632, 0], [26, 632, 90], [26, -4, 180]])
+      for (let a = 0; a <= 90; a += 15) { const t = (a0 + a) * Math.PI / 180; rim.push([cx + 26 * Math.cos(t), cy + 26 * Math.sin(t)]); }
+    const d = line(rim) + "Z";
+    el("path", { d, fill: "#2f5a3a", opacity: .22, transform: "translate(0 36)" }, board);
+    for (let y = 27; y > 0; y -= 1.5) el("path", { d, fill: y > 19 ? "#8f5d38" : y > 9 ? "#b27a4b" : "#79ad57", transform: `translate(0 ${y})` }, board);
+    el("path", { d, fill: "url(#grass)", stroke: "#f3ffdf", "stroke-width": 2.5 }, board);
+  } else el("rect", { width: 560, height: 640, fill: "#d8efb4" }, board);
+  for (const y of [50, 470]) el("path", { d: line([[220, y], [340, y], [340, y + 120], [220, y + 120]]) + "Z", fill: "#ffeaa3" }, board);
+  const north = [], south = [];
+  for (let x = 0; x <= 560; x += 5) { const w = 3.5 * Math.sin(x * Math.PI / 20); north.push([x, 296 - w]); south.unshift([x, 344 - w]); }
+  if (deep) el("path", { d: line([...north, ...south.map(([x, y]) => [x, y - 3])]) + "Z", fill: "#6fae58" }, board);
+  el("path", { d: line([...north.map(([x, y]) => [x, y + (deep ? 5 : 0)]), ...south]) + "Z", fill: "#9adcf2" }, board);
+  for (const [x, y] of [[36, 330], [236, 306], [312, 337], [496, 312]])
+    el("path", { transform: lay(x, y), d: "M0 0q7-5 14 0t14 0", fill: "none", stroke: "#fff", "stroke-width": 3, "stroke-linecap": "round" }, board);
   const flowers = [[70, 140, "#ff9fb8"], [490, 80, "#fff"], [190, 260, "#fff"], [430, 200, "#ffb36b"], [130, 440, "#fff"], [370, 380, "#ff9fb8"], [490, 500, "#ffb36b"], [70, 560, "#ff9fb8"], [370, 260, "#fff"], [190, 560, "#fff"]];
   for (const [x, y, fill] of flowers) {
-    const g = el("g", { transform: `translate(${x} ${y})`, fill }, board);
+    const g = el("g", { transform: lay(x, y), fill }, board);
     for (let i = 0; i < 5; i++) el("circle", { cx: 4.5 * Math.cos(i * 1.2566), cy: 4.5 * Math.sin(i * 1.2566), r: 3.4 }, g);
     el("circle", { r: 2.8, fill: "#ffd23f" }, g);
   }
   let d = "";
-  for (let r = 0; r < 10; r++) d += `M40 ${50 + r * 60}H520`;
-  for (let c = 0; c < 9; c++) d += c % 8 ? `M${40 + c * 60} 50V290M${40 + c * 60} 350V590` : `M${40 + c * 60} 50V590`;
-  d += "M220 50L340 170M340 50L220 170M220 470L340 590M340 470L220 590";
+  for (let r = 0; r < 10; r++) d += line([[40, 50 + r * 60], [520, 50 + r * 60]]);
+  for (let c = 0; c < 9; c++) {
+    const x = 40 + c * 60;
+    d += c % 8 ? line([[x, 50], [x, 290]]) + line([[x, 350], [x, 590]]) : line([[x, 50], [x, 590]]);
+  }
+  for (const y of [50, 470]) d += line([[220, y], [340, y + 120]]) + line([[340, y], [220, y + 120]]);
   el("path", { class: "grid", d }, board);
-  el("text", { class: "river", x: 104, y: 329, "letter-spacing": 26 }, board, "楚河");
-  el("text", { class: "river", x: 356, y: 329, "letter-spacing": 26 }, board, "漢界");
-  el("g", { transform: "translate(281 320)", stroke: "#4a3850", "stroke-width": 1.4, "stroke-linejoin": "round" }, board).innerHTML =
+  el("text", { class: "river", transform: lay(104, 329), "letter-spacing": 26 }, board, "楚河");
+  el("text", { class: "river", transform: lay(356, 329), "letter-spacing": 26 }, board, "漢界");
+  const [dx, dy] = project(281, 320);
+  el("g", { transform: `translate(${dx} ${dy})`, stroke: "#4a3850", "stroke-width": 1.4, "stroke-linejoin": "round" }, board).innerHTML =
     `<path d="M-15 1Q-17-4-19-5Q-12-5-7-3Q-1-4 2-3Q1-14 9-14Q17-13 15-5Q15 9 0 9T-15 1Z" fill="#fff"/><path d="M15.5-9L22-7L15.5-5Z" fill="#ff9130"/><path d="M-9 0Q-3 6 3 0" fill="none"/>${eye(10.5, -8.5, 1.8)}`;
   layerFiles = el("g", {}, board); layerMarks = el("g", {}, board);
   layerPieces = el("g", {}, board); layerTop = el("g", { style: "pointer-events:none" }, board);
@@ -774,32 +829,44 @@ function drawFiles() {
   layerFiles.replaceChildren();
   const red = settings.style === "latin" ? "123456789" : "一二三四五六七八九";
   for (let i = 0; i < 9; i++) {
-    el("text", { class: "file", x: 40 + i * 60, y: 17 }, layerFiles, flipped ? red[i] : String(i + 1));
-    el("text", { class: "file", x: 40 + i * 60, y: 635 }, layerFiles, flipped ? String(9 - i) : red[8 - i]);
+    el("text", { class: "file", transform: lay(40 + i * 60, deep ? -8 : 17) }, layerFiles, flipped ? red[i] : String(i + 1));
+    el("text", { class: "file", transform: lay(40 + i * 60, deep ? 645 : 635) }, layerFiles, flipped ? String(9 - i) : red[8 - i]);
   }
 }
-function place(pc) { const [x, y] = xy(pc.sq); pc.el.style.transform = `translate(${x}px,${y}px)`; }
+function place(pc) { const [x, y, k] = xy(pc.sq); pc.el.style.transform = `translate(${x}px,${y}px) scale(${k})`; }
+// Nearer pieces must be drawn over the ones behind them.
+function stackPieces() {
+  if (!deep) return;
+  pieces.sort((a, b) => flat(a.sq)[1] - flat(b.sq)[1]);
+  pieces.forEach((pc, i) => { if (layerPieces.children[i] !== pc.el) layerPieces.insertBefore(pc.el, layerPieces.children[i]); });
+}
 function rebuildPieces() {
   layerPieces.replaceChildren(); pieces = [];
   for (const s of game.squares) {
     const p = game.at(s); if (!p) continue;
     const g = el("g", { class: "piece" }, layerPieces);
-    el("g", { class: "bob" }, g).innerHTML = pieceArt(p);
+    if (deep) el("ellipse", { cx: 5, cy: 5, rx: 29, ry: 24, fill: "#2c4f1f", opacity: .33 }, g);
+    el("g", { class: "bob" }, g).innerHTML = deep ? solidArt(p) : pieceArt(p);
     const pc = { el: g, p, sq: s }; pieces.push(pc); place(pc);
   }
+  stackPieces();
 }
 function bracket(s, cls) {
-  const [x, y] = xy(s); let d = "";
-  for (const a of [-1, 1]) for (const c of [-1, 1]) d += `M${x + a * 29} ${y + c * 17}V${y + c * 29}H${x + a * 17}`;
+  const [x, y] = flat(s); let d = "";
+  for (const a of [-1, 1]) for (const c of [-1, 1]) d += line([[x + a * 29, y + c * 17], [x + a * 29, y + c * 29], [x + a * 17, y + c * 29]]);
   el("path", { class: cls, d }, layerMarks);
 }
-function star(cx, cy) {
+function ring(s, r, cls) { // around the top of the piece on s
+  const [x, y, k] = xy(s);
+  el("ellipse", { class: cls, cx: x, cy: y - (deep ? LIFT * k : 0), rx: r * k, ry: r * k * (deep ? .86 : 1) }, layerTop);
+}
+function star(s) {
   let d = "";
   for (let i = 0; i < 10; i++) {
     const a = i * Math.PI / 5 - Math.PI / 2, R = i % 2 ? 6.5 : 13;
-    d += `${i ? "L" : "M"}${(cx + R * Math.cos(a)).toFixed(1)} ${(cy + R * Math.sin(a)).toFixed(1)}`;
+    d += `${i ? "L" : "M"}${(R * Math.cos(a)).toFixed(1)} ${(R * Math.sin(a)).toFixed(1)}`;
   }
-  el("path", { class: "dot", d: d + "Z" }, layerTop);
+  el("path", { class: "dot", d: d + "Z", transform: lay(...flat(s)) }, layerTop);
 }
 const humanTurn = () => !result && !paused && busy !== "move" && (settings.mode === "two" || game.side === settings.side);
 
@@ -808,14 +875,13 @@ function render() {
   const last = log[log.length - 1], checked = game.check;
   if (last && !hint) { bracket(last.m >> 8, "last"); bracket(last.m & 255, "last"); }
   if (hint) { bracket(hint >> 8, "hint"); bracket(hint & 255, "hint"); }
-  if (checked) { const [cx, cy] = xy(checked); for (const c of ["check-under", "check"]) el("circle", { class: c, cx, cy, r: 30 }, layerTop); }
+  if (checked) for (const c of ["check-under", "check"]) ring(checked, 30, c);
   for (const t of targets) {
-    const [cx, cy] = xy(t);
-    if (game.at(t)) for (const c of ["take-under", "take"]) el("circle", { class: c, cx, cy, r: 28 }, layerTop);
-    else star(cx, cy);
+    if (game.at(t)) for (const c of ["take-under", "take"]) ring(t, 28, c);
+    else star(t);
   }
-  const [x, y] = xy(cursor);
-  el("rect", { class: "cursor", x: x - 30, y: y - 30, width: 60, height: 60, rx: 10 }, layerTop);
+  const [x, y] = flat(cursor);
+  el("path", { class: "cursor", d: line([[x - 30, y - 30], [x + 30, y - 30], [x + 30, y + 30], [x - 30, y + 30]]) + "Z", "stroke-linejoin": "round" }, layerTop);
   board.classList.toggle("playable", humanTurn());
   for (const pc of pieces) {
     pc.el.classList.toggle("mine", pc.p * game.side > 0);
@@ -920,7 +986,8 @@ function play(m) {
   const victim = pieces.find(x => x.sq === t), mover = pieces.find(x => x.sq === f);
   if (victim) { victim.el.remove(); pieces.splice(pieces.indexOf(victim), 1); }
   layerPieces.append(mover.el); mover.el.getBoundingClientRect();
-  mover.sq = t; place(mover);
+  mover.sq = t; mover.el.classList.add("hop"); place(mover);
+  setTimeout(() => { mover.el.classList.remove("hop"); stackPieces(); }, 320);
   selected = 0; targets = []; hint = 0; note = "";
   if (taken) { tone(300, 900, .12, .3); tone(600, 1300, .12, .2, .09); } else tone(380, 620, .09, .3);
   const st = game.status(); if (st.over) finishGame(st);
@@ -967,10 +1034,13 @@ function newGame() {
 /* ---------- controls ---------- */
 board.addEventListener("click", ev => {
   const pt = new DOMPoint(ev.clientX, ev.clientY).matrixTransform(board.getScreenCTM().inverse());
-  let c = Math.round((pt.x - 40) / 60), r = Math.round((pt.y - 50) / 60);
-  if (c < 0 || c > 8 || r < 0 || r > 9) return;
-  if (flipped) { r = 9 - r; c = 8 - c; }
-  choose(game.sqOf(r, c));
+  let near = 0, gap = 43;
+  for (const s of game.squares) {
+    const [x, y, k] = xy(s), lift = deep && game.at(s) ? LIFT * k : 0;
+    const d = Math.hypot((pt.x - x) / k, (pt.y - y + lift) / (deep ? k * k * COS : 1));
+    if (d < gap) { gap = d; near = s; }
+  }
+  if (near) choose(near);
 });
 board.addEventListener("keydown", ev => {
   if (paused) return;
@@ -989,7 +1059,7 @@ board.addEventListener("keydown", ev => {
 $("undo").onclick = undo;
 $("pause").onclick = () => setPaused(true);
 $("resume").onclick = () => setPaused(false);
-$("flip").onclick = () => { flipped = !flipped; drawFiles(); pieces.forEach(place); render(); };
+$("flip").onclick = () => { flipped = !flipped; drawFiles(); pieces.forEach(place); stackPieces(); render(); };
 $("hint").onclick = () => {
   selected = 0; targets = [];
   runSearch("hint", 5, { ms: 1200 }, m => { hint = m; note = `Try your ${NAME[Math.abs(game.at(m >> 8))].toLowerCase()}!`; render(); });
@@ -1001,6 +1071,9 @@ for (const [v, name, desc, mascot] of LEVEL_INFO) {
 }
 $("pausedArt").innerHTML = icon(1, "animals");
 $("level").onchange = ev => { settings.level = +ev.target.value; save(); };
+if (settings.view !== "flat") settings.view = "3d";
+$("view").value = settings.view;
+$("view").onchange = ev => { settings.view = ev.target.value; save(); drawBoard(); drawFiles(); rebuildPieces(); render(); };
 $("style").value = settings.style; $("sound").checked = settings.sound;
 $("style").onchange = ev => { settings.style = ev.target.value; save(); drawFiles(); rebuildPieces(); render(); };
 $("sound").onchange = ev => { settings.sound = ev.target.checked; save(); };
