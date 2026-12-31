@@ -1,0 +1,1028 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Xiangqi 象棋</title>
+<meta name="description" content="和可爱的动物一起下象棋！六种难度，可选计时，免费在浏览器里玩。 Play Chinese chess (xiangqi) with cute animal pieces: 6 levels, optional timer, free in your browser.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://tgc-share.github.io/xiangqi/">
+<meta property="og:title" content="可爱动物中国象棋 | Cute Animal Chinese Chess">
+<meta property="og:description" content="和可爱的动物一起下象棋！六种难度，可选计时，免费在浏览器里玩。 Play Chinese chess (xiangqi) with cute animal pieces: 6 levels, optional timer, free in your browser.">
+<meta property="og:image" content="https://tgc-share.github.io/xiangqi/preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="中国象棋 Chinese Chess: a row of cartoon animal pieces led by a bear general with a crown">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+:root {
+  --sky: #c5e9f6;
+  --text: #3b2f52;
+  --muted: #675b80;
+  --card: #fffdf7;
+  --edge: #d9cfe6;
+  --red: #cf3a30;
+  --navy: #323b69;
+  --sun: #ffd23f;
+  --sun-dark: #a86a00;
+  --ui: ui-rounded, "Hiragino Maru Gothic ProN", "Arial Rounded MT Bold", "Nunito", "Comic Sans MS", "Segoe UI", "Microsoft JhengHei", sans-serif;
+  --kai: "KaiTi", "STKaiti", "Kaiti TC", "BiauKai", "DFKai-SB", "Noto Serif TC", serif;
+}
+* { box-sizing: border-box; }
+html { color-scheme: light; }
+body {
+  margin: 0; min-height: 100dvh; color: var(--text); font: 16px/1.4 var(--ui);
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 160' preserveAspectRatio='none'%3E%3Cpath d='M0 90Q200 10 430 80T860 60T1200 80V160H0Z' fill='%23a9dc93'/%3E%3Cpath d='M0 130Q260 60 560 120T1200 110V160H0Z' fill='%238ccb78'/%3E%3C/svg%3E") bottom / 100% 150px no-repeat fixed,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='620' height='420' fill='%23fff'%3E%3Cpath d='M70 90a24 24 0 0 1 8-46a34 34 0 0 1 64-6a27 27 0 0 1 34 52Z'/%3E%3Cpath d='M400 270a19 19 0 0 1 6-37a27 27 0 0 1 51-5a22 22 0 0 1 28 42Z'/%3E%3C/svg%3E") 0 0 / 620px 420px fixed,
+    var(--sky);
+}
+main {
+  display: grid; grid-template-columns: minmax(0, auto) minmax(280px, 340px);
+  gap: 28px; justify-content: center; padding: 20px; max-width: 1240px; margin: 0 auto;
+}
+.board-wrap { position: relative; width: min(calc(100vw - 408px), calc((100dvh - 48px) * .875), 820px); justify-self: end; align-self: start; }
+#board {
+  display: block; width: 100%; height: auto; border-radius: 26px; touch-action: manipulation;
+  border: 6px solid #fff; box-shadow: 0 6px 0 #9cc7d6; user-select: none; -webkit-user-select: none;
+}
+#board:focus { outline: none; }
+#board:focus-visible { outline: 4px solid var(--navy); outline-offset: 2px; }
+.grid { stroke: #5f8f4d; stroke-width: 2.5; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.river { font: 700 27px var(--kai); fill: #1d5f86; }
+.file { font: 14px var(--ui); fill: #48703a; text-anchor: middle; }
+.piece { transition: transform .28s cubic-bezier(.3, 1.3, .6, 1); }
+.glyph { text-anchor: middle; font: 700 32px var(--kai); }
+.glyph.latin { font: 700 27px var(--ui); }
+.badge { text-anchor: middle; font: 700 15px "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", sans-serif; fill: #fff; }
+.oh, .worried .smile { display: none; }
+.worried .oh { display: inline; }
+.playable .piece.mine { cursor: pointer; }
+.bob { transition: transform .15s; }
+.playable .piece.mine:hover .bob { transform: scale(1.07); }
+.selected .bob { animation: wiggle .7s ease-in-out infinite; }
+@keyframes wiggle { 0%, 100% { transform: scale(1.12) rotate(-5deg); } 50% { transform: scale(1.12) rotate(5deg); } }
+.dot { fill: var(--sun); stroke: var(--sun-dark); stroke-width: 2; stroke-linejoin: round; }
+.take-under { fill: none; stroke: var(--sun-dark); stroke-width: 8; }
+.take { fill: none; stroke: var(--sun); stroke-width: 5; }
+.last { fill: none; stroke: #e2701b; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+.hint { fill: none; stroke: #8a2fc0; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
+.check-under { fill: none; stroke: #fff; stroke-width: 7; }
+.check { fill: none; stroke: var(--red); stroke-width: 5; stroke-dasharray: 9 6; }
+.cursor { fill: none; stroke: var(--navy); stroke-width: 3; display: none; }
+#board:focus-visible .cursor { display: block; }
+#paused {
+  position: absolute; inset: 0; border-radius: 26px; background: #dff3fa; display: grid; place-content: center;
+  justify-items: center; gap: 14px; font-size: 26px;
+}
+#paused svg { width: 130px; display: block; }
+
+.panel { display: flex; flex-direction: column; gap: 12px; min-height: 0; max-height: calc(100dvh - 40px); }
+h1 { margin: 0; font: 700 34px/1 var(--kai); display: flex; align-items: baseline; gap: 10px; }
+h1 small { font: 400 20px var(--ui); }
+.status { min-height: 56px; }
+#status { margin: 0; font-size: 22px; line-height: 1.2; }
+#detail { margin: 3px 0 0; color: var(--muted); font-size: 15px; }
+.players { display: grid; gap: 8px; }
+.player {
+  display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; gap: 10px; align-items: center; min-height: 68px;
+  background: var(--card); border: 3px solid var(--edge); border-radius: 18px; padding: 5px 12px 5px 7px;
+}
+.player.active { border-color: var(--sun); background: #fff6d1; }
+.player > svg { width: 52px; display: block; }
+.caps { display: flex; flex-wrap: wrap; min-height: 21px; }
+.caps svg { width: 21px; margin-right: -3px; }
+.clock { font-size: 23px; font-variant-numeric: tabular-nums; }
+.clock.low { color: #fff; background: var(--red); border-radius: 10px; padding: 1px 8px; }
+select, button {
+  font: inherit; color: var(--text); background: var(--card); border: 2px solid #b9abd0;
+  border-radius: 14px; min-height: 44px; padding: 6px 12px;
+}
+button { cursor: pointer; box-shadow: 0 3px 0 #b9abd0; }
+button:hover:not(:disabled) { background: #fff3c4; }
+button:active:not(:disabled) { transform: translateY(3px); box-shadow: none; }
+button:disabled { color: #81769a; background: #ece8f2; box-shadow: none; cursor: default; }
+button.primary { background: var(--red); border-color: var(--red); color: #fff; box-shadow: 0 4px 0 #8f211a; }
+button.primary:hover:not(:disabled) { background: #b92f26; }
+:is(button, select, input, #moves):focus-visible { outline: 3px solid var(--navy); outline-offset: 2px; }
+.actions { display: flex; flex-wrap: wrap; gap: 9px 8px; }
+.actions button { flex: 1 1 60px; padding-inline: 4px; }
+.actions .primary { flex-basis: 100%; }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+#moves {
+  flex: 1 1 110px; min-height: 84px; overflow-y: auto; margin: 0; padding: 8px 14px; list-style: none;
+  background: var(--card); border: 3px solid var(--edge); border-radius: 18px; font-variant-numeric: tabular-nums;
+}
+#moves li { display: grid; grid-template-columns: 36px 1fr 1fr; padding: 1px 0; }
+#moves li span:first-child, #moves .empty { color: var(--muted); }
+#moves .empty { display: block; }
+.options { background: var(--card); border-radius: 14px; padding: 6px 12px; }
+.options label { display: flex; align-items: center; gap: 8px; }
+.options select { min-height: 36px; padding: 2px 8px; border-radius: 10px; }
+input { accent-color: var(--red); width: 19px; height: 19px; margin: 0; flex: none; }
+[hidden] { display: none !important; }
+
+dialog {
+  width: min(460px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); border: 5px solid #fff; border-radius: 26px;
+  padding: 18px 22px; background: #fff8e3; color: var(--text);
+}
+dialog::backdrop { background: rgb(50 59 105 / .5); }
+dialog h2 { margin: 0 0 10px; font-size: 25px; font-weight: 400; }
+fieldset { border: 0; padding: 0; margin: 0 0 12px; display: flex; flex-wrap: wrap; gap: 0 24px; }
+legend { padding: 0; margin-bottom: 2px; color: var(--muted); font-size: 15px; }
+fieldset label { display: flex; align-items: center; gap: 9px; min-height: 40px; cursor: pointer; }
+fieldset:disabled { opacity: .45; }
+#levelChoices label { width: 100%; min-height: 37px; }
+#levelChoices svg { width: 35px; flex: none; }
+#levelChoices small { color: var(--muted); font-size: 14px; margin-left: auto; text-align: right; }
+dialog .buttons { display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px; padding-bottom: 4px; }
+
+.confetti { position: fixed; top: -20px; width: 11px; height: 16px; border-radius: 3px; pointer-events: none; z-index: 5; animation: fall linear forwards; }
+@keyframes fall { to { transform: translate(var(--dx), 110vh) rotate(var(--rot)); } }
+
+@media (max-width: 820px) {
+  main { grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 10px; }
+  .board-wrap { justify-self: center; width: min(100%, 620px); }
+  .panel { max-height: none; }
+  .panel header { display: none; }
+  .status { background: var(--card); border-radius: 18px; padding: 8px 14px; min-height: 66px; }
+  #moves { max-height: 190px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .piece, .bob { transition: none; }
+  .selected .bob { animation: none; transform: scale(1.12); }
+}
+</style>
+</head>
+<body>
+<main>
+  <div class="board-wrap">
+    <svg id="board" viewBox="0 0 560 640" tabindex="0" role="application"
+      aria-label="Xiangqi board. Use the arrow keys to move the cursor and Enter to select or move."></svg>
+    <div id="paused" hidden><span id="pausedArt"></span>Taking a break<button class="primary" id="resume">Keep playing</button></div>
+  </div>
+  <section class="panel" aria-label="Game controls">
+    <header><h1>象棋 <small>Xiangqi</small></h1></header>
+    <div class="status" aria-live="polite"><p id="status"></p><p id="detail"></p></div>
+    <div class="players" id="players"></div>
+    <div class="actions">
+      <button class="primary" id="new">New game</button>
+      <button id="undo">Undo</button>
+      <button id="hint">Hint</button>
+      <button id="flip">Flip</button>
+      <button id="pause">Pause</button>
+    </div>
+    <div class="row options" id="levelRow">
+      <label for="level">Difficulty</label>
+      <select id="level"></select>
+    </div>
+    <ol id="moves" tabindex="0" aria-label="Move list"></ol>
+    <div class="row options">
+      <label>Pieces <select id="style">
+        <option value="animals">Animals</option><option value="chinese">Chinese</option><option value="latin">Letters</option>
+      </select></label>
+      <label><input type="checkbox" id="sound"> Sound</label>
+    </div>
+  </section>
+</main>
+
+<dialog id="setup" aria-labelledby="setupTitle">
+  <form method="dialog">
+    <h2 id="setupTitle">New game</h2>
+    <fieldset>
+      <legend>Who are you playing?</legend>
+      <label><input type="radio" name="mode" value="ai"> Computer</label>
+      <label><input type="radio" name="mode" value="two"> A friend, on this screen</label>
+    </fieldset>
+    <fieldset data-ai>
+      <legend>Your team</legend>
+      <label><input type="radio" name="side" value="1"> Red (goes first)</label>
+      <label><input type="radio" name="side" value="-1"> Black</label>
+    </fieldset>
+    <fieldset data-ai id="levelChoices"><legend>Difficulty</legend></fieldset>
+    <div class="row">
+      <label for="timer">Timer</label>
+      <select id="timer" name="timer">
+        <option value="0">No timer</option><option value="3">3 minutes each</option><option value="5">5 minutes each</option>
+        <option value="10">10 minutes each</option><option value="20">20 minutes each</option><option value="30">30 minutes each</option>
+      </select>
+    </div>
+    <div class="buttons">
+      <button type="button" id="cancel">Cancel</button>
+      <button class="primary" value="start">Start game</button>
+    </div>
+  </form>
+</dialog>
+
+<script id="engine">
+// Runs in the page (rules) and inside a Web Worker (search).
+// Pieces: 1 general, 2 advisor, 3 elephant, 4 horse, 5 chariot, 6 cannon, 7 soldier. Red > 0, black < 0.
+// The board is a 16-wide mailbox; a move is (from << 8) | to.
+globalThis.createEngine = function () {
+  "use strict";
+  const OUT = 99, MATE = 30000, WIN = 29000, BANNED = 20000, INF = 32000, MAXPLY = 64;
+  const ORTH = [-16, 16, -1, 1], DIAG = [-17, -15, 15, 17];
+  const HORSE = [[-33, -16], [-31, -16], [33, 16], [31, 16], [-18, -1], [14, -1], [-14, 1], [18, 1]];
+  // Horse attacks seen from the target: [offset to horse, offset to its blocking leg].
+  const HCHECK = [[-33, -17], [-31, -15], [33, 17], [31, 15], [-18, -17], [14, 15], [-14, -15], [18, 17]];
+  const sqOf = (r, c) => ((r + 3) << 4) | (c + 3);
+  const rowOf = s => (s >> 4) - 3, colOf = s => (s & 15) - 3;
+  const SQS = [];
+  for (let r = 0; r < 10; r++) for (let c = 0; c < 9; c++) SQS.push(sqOf(r, c));
+
+  const PALACE = new Uint8Array(256);
+  for (const s of SQS) { const r = rowOf(s), c = colOf(s); if (c > 2 && c < 6 && (r < 3 || r > 6)) PALACE[s] = 1; }
+
+  const VAL = [0, 0, 200, 200, 400, 900, 450, 100];
+  function pieceSquare(p, r, c) {
+    const mid = 4 - Math.abs(c - 4), adv = 9 - r;
+    switch (p) {
+      case 1: return [10, -10, -25][adv] + (c === 4 ? 5 : 0) || 0;
+      case 2: return 200 + (r === 8 ? 5 : 0);
+      case 3: return 200 + (r === 7 ? (c === 4 ? 10 : -15) : 0);
+      case 4: return 400 + mid * 4 + [-10, 0, 6, 8, 12, 20, 28, 30, 15, -5][adv] - (r === 8 && c === 4 ? 30 : 0);
+      case 5: return 900 + mid * 2 + [-10, 0, 2, 4, 8, 10, 10, 14, 14, 6][adv];
+      case 6: return 450 + mid * 2 + (c === 4 ? 12 : 0) + (r === 7 ? 4 : 0);
+      case 7: return r > 4 ? 100 + (r === 5 ? 6 : 0) : 200 + mid * 8 + [-70, 30, 30, 15, 0][r];
+    }
+  }
+  const PST = new Int16Array(16 * 256), Z1 = new Int32Array(16 * 256), Z2 = new Int32Array(16 * 256);
+  let seed = 20260101;
+  const rnd32 = () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return (t ^ (t >>> 14)) | 0; };
+  for (let p = 1; p <= 7; p++) for (const s of SQS) {
+    const r = rowOf(s), c = colOf(s);
+    PST[((p + 7) << 8) | s] = pieceSquare(p, r, c);
+    PST[((7 - p) << 8) | s] = -pieceSquare(p, 9 - r, c);
+    for (const i of [p + 7, 7 - p]) { Z1[(i << 8) | s] = rnd32(); Z2[(i << 8) | s] = rnd32(); }
+  }
+  const ZS1 = rnd32(), ZS2 = rnd32();
+
+  const b = new Int8Array(256), CAP = 8000;
+  const H1 = new Int32Array(CAP), H2 = new Int32Array(CAP), SCORE = new Int32Array(CAP), CLOCK = new Int32Array(CAP);
+  const CHK = new Uint8Array(CAP), MOVE = new Int32Array(CAP), TAKEN = new Int8Array(CAP);
+  let n = 0, side = 1, kingR = 0, kingB = 0;
+
+  function reset() {
+    b.fill(OUT);
+    for (const s of SQS) b[s] = 0;
+    const back = [5, 4, 3, 2, 1, 2, 3, 4, 5];
+    for (let c = 0; c < 9; c++) { b[sqOf(0, c)] = -back[c]; b[sqOf(9, c)] = back[c]; }
+    for (const c of [1, 7]) { b[sqOf(2, c)] = -6; b[sqOf(7, c)] = 6; }
+    for (const c of [0, 2, 4, 6, 8]) { b[sqOf(3, c)] = -7; b[sqOf(6, c)] = 7; }
+    begin(1);
+  }
+  function load(pieces, stm) { // [[piece, row, col], ...] - used for tests and set positions
+    b.fill(OUT);
+    for (const s of SQS) b[s] = 0;
+    for (const [p, r, c] of pieces) b[sqOf(r, c)] = p;
+    begin(stm);
+  }
+  function begin(stm) {
+    n = 0; side = stm;
+    let h1 = side < 0 ? ZS1 : 0, h2 = side < 0 ? ZS2 : 0, sc = 0;
+    for (const s of SQS) {
+      const p = b[s]; if (!p) continue;
+      const i = ((p + 7) << 8) | s; h1 ^= Z1[i]; h2 ^= Z2[i]; sc += PST[i];
+      if (p === 1) kingR = s; else if (p === -1) kingB = s;
+    }
+    H1[0] = h1; H2[0] = h2; SCORE[0] = sc; CLOCK[0] = 0; CHK[0] = attacked(side) ? 1 : 0;
+  }
+
+  function attacked(sd) { // is sd's general under attack (including facing generals)?
+    const k = sd > 0 ? kingR : kingB;
+    for (let i = 0; i < 4; i++) {
+      const d = ORTH[i]; let s = k + d, p;
+      while ((p = b[s]) === 0) s += d;
+      if (p === OUT) continue;
+      const e = -p * sd;
+      if (e === 5 || (e === 1 && i < 2)) return true;
+      if (e === 7 && s === k + d && (i > 1 || d === -16 * sd)) return true;
+      s += d;
+      while ((p = b[s]) === 0) s += d;
+      if (p !== OUT && -p * sd === 6) return true;
+    }
+    for (let i = 0; i < 8; i++) if (b[k + HCHECK[i][0]] === -4 * sd && b[k + HCHECK[i][1]] === 0) return true;
+    return false;
+  }
+
+  function gen(capsOnly) {
+    const out = [];
+    const add = (f, t) => {
+      const q = b[t];
+      if (q === 0 ? !capsOnly : (q !== OUT && q * side < 0)) out.push((f << 8) | t);
+    };
+    for (let i = 0; i < 90; i++) {
+      const s = SQS[i], p = b[s] * side;
+      if (p <= 0) continue;
+      if (p === 5 || p === 6) {
+        for (let j = 0; j < 4; j++) {
+          const d = ORTH[j]; let t = s + d;
+          while (b[t] === 0) { if (!capsOnly) out.push((s << 8) | t); t += d; }
+          if (b[t] === OUT) continue;
+          if (p === 6) { t += d; while (b[t] === 0) t += d; }
+          if (b[t] !== OUT && b[t] * side < 0) out.push((s << 8) | t);
+        }
+      } else if (p === 4) {
+        for (let j = 0; j < 8; j++) if (b[s + HORSE[j][1]] === 0) add(s, s + HORSE[j][0]);
+      } else if (p === 7) {
+        const r = rowOf(s);
+        add(s, s - 16 * side);
+        if (side > 0 ? r < 5 : r > 4) { add(s, s - 1); add(s, s + 1); }
+      } else if (p === 3) {
+        for (let j = 0; j < 4; j++) {
+          const d = DIAG[j], r = rowOf(s + 2 * d);
+          if (b[s + d] === 0 && (side > 0 ? r > 4 : r < 5)) add(s, s + 2 * d);
+        }
+      } else {
+        const dirs = p === 2 ? DIAG : ORTH;
+        for (let j = 0; j < 4; j++) if (PALACE[s + dirs[j]]) add(s, s + dirs[j]);
+      }
+    }
+    return out;
+  }
+
+  function make(m) { // returns false (and leaves the board unchanged) if the mover's general would be exposed
+    const f = m >> 8, t = m & 255, p = b[f], q = b[t];
+    b[t] = p; b[f] = 0;
+    if (p === 1) kingR = t; else if (p === -1) kingB = t;
+    if (attacked(side)) {
+      b[f] = p; b[t] = q;
+      if (p === 1) kingR = f; else if (p === -1) kingB = f;
+      return false;
+    }
+    const pf = ((p + 7) << 8) | f, pt = ((p + 7) << 8) | t;
+    let h1 = H1[n] ^ Z1[pf] ^ Z1[pt] ^ ZS1, h2 = H2[n] ^ Z2[pf] ^ Z2[pt] ^ ZS2, sc = SCORE[n] - PST[pf] + PST[pt];
+    if (q) { const i = ((q + 7) << 8) | t; h1 ^= Z1[i]; h2 ^= Z2[i]; sc -= PST[i]; }
+    const clock = q ? 0 : CLOCK[n] + 1;
+    n++; side = -side;
+    MOVE[n] = m; TAKEN[n] = q; H1[n] = h1; H2[n] = h2; SCORE[n] = sc; CLOCK[n] = clock;
+    CHK[n] = attacked(side) ? 1 : 0;
+    return true;
+  }
+  function unmake() {
+    const m = MOVE[n], f = m >> 8, t = m & 255, p = b[t];
+    b[f] = p; b[t] = TAKEN[n];
+    if (p === 1) kingR = f; else if (p === -1) kingB = f;
+    n--; side = -side;
+  }
+  function makeNull() {
+    H1[n + 1] = H1[n] ^ ZS1; H2[n + 1] = H2[n] ^ ZS2; SCORE[n + 1] = SCORE[n]; CLOCK[n + 1] = 0; CHK[n + 1] = 0;
+    n++; side = -side;
+  }
+
+  // 0 none, 1 draw, 2 side to move wins, 3 side to move loses. Perpetual check loses for the checker.
+  function repetition(need) {
+    let found = 0, theirs = CHK[n], mine = 1;
+    for (let j = n - 1, end = n - CLOCK[n]; j >= end; j--) {
+      if ((n - j) & 1) { mine &= CHK[j]; continue; }
+      theirs &= CHK[j];
+      if (H1[j] === H1[n] && H2[j] === H2[n] && ++found >= need) return theirs === mine ? 1 : theirs ? 2 : 3;
+    }
+    return 0;
+  }
+
+  function legalMoves() { return gen(false).filter(m => make(m) && (unmake(), true)); }
+
+  function status() {
+    if (!legalMoves().length) return { over: true, winner: -side, reason: CHK[n] ? "checkmate" : "stalemate" };
+    const rep = repetition(2);
+    if (rep === 1) return { over: true, winner: 0, reason: "repetition" };
+    if (rep) return { over: true, winner: rep === 2 ? side : -side, reason: "perpetual" };
+    if (CLOCK[n] >= 120) return { over: true, winner: 0, reason: "quiet" };
+    if (!SQS.some(s => Math.abs(b[s]) > 3)) return { over: true, winner: 0, reason: "material" };
+    return { over: false, check: !!CHK[n] };
+  }
+
+  function evaluate() {
+    let sc = SCORE[n];
+    for (let i = 0; i < 90; i++) {
+      const s = SQS[i], p = b[s];
+      if (p === 4 || p === -4) {
+        let free = 0;
+        for (let j = 0; j < 4; j++) if (b[s + ORTH[j]] === 0) free++;
+        sc += p > 0 ? free * 6 : -free * 6;
+      } else if (p === 5 || p === -5) {
+        let mob = 0;
+        for (let j = 0; j < 4; j++) { let t = s + ORTH[j]; while (b[t] === 0) { mob++; t += ORTH[j]; } }
+        sc += p > 0 ? mob * 3 : -mob * 3;
+      }
+    }
+    // A cannon facing a general on an open file pins its defenders in place.
+    let s = kingR - 16; while (b[s] === 0) s -= 16; if (b[s] === -6) sc -= 70;
+    s = kingB + 16; while (b[s] === 0) s += 16; if (b[s] === 6) sc += 70;
+    return (side > 0 ? sc : -sc) + 5;
+  }
+
+  // "strong" (Grand Master only) turns on a bigger position table and deeper, more selective pruning.
+  let TT = 0, strong = false;
+  let ttKey, ttMove, ttScore, ttInfo, history, killers, nodes, deadline, stop, rootDepth;
+  const CUT = new Uint8Array(64 * 128);
+  for (let d = 1; d < 64; d++) for (let i = 1; i < 128; i++) CUT[d << 7 | i] = Math.max(1, .6 + Math.log(d) * Math.log(i) / 2.3);
+  function prepare(ms, useStrong) {
+    strong = !!useStrong;
+    const size = strong ? 1 << 22 : 1 << 19;
+    if (TT !== size) { TT = size; ttKey = new Int32Array(TT); ttMove = new Uint16Array(TT); ttScore = new Int16Array(TT); ttInfo = new Uint8Array(TT); }
+    ttInfo.fill(0); history = new Int32Array(65536); killers = new Int32Array(MAXPLY * 2 + 4);
+    nodes = 0; stop = false; deadline = performance.now() + ms;
+  }
+  function tick() { if ((++nodes & 1023) === 0 && performance.now() > deadline) stop = true; return stop; }
+
+  function order(moves, tt, ply) {
+    const sc = new Array(moves.length);
+    for (let i = 0; i < moves.length; i++) {
+      const m = moves[i], q = Math.abs(b[m & 255]);
+      sc[i] = m === tt ? 2e9 : q ? 1e9 + VAL[q] * 16 - VAL[Math.abs(b[m >> 8])]
+        : m === killers[ply * 2] ? 9e8 : m === killers[ply * 2 + 1] ? 8e8 : history[m];
+    }
+    return sc;
+  }
+  function pick(moves, sc, i) {
+    let k = i;
+    for (let j = i + 1; j < moves.length; j++) if (sc[j] > sc[k]) k = j;
+    const m = moves[k]; moves[k] = moves[i]; sc[k] = sc[i]; moves[i] = m;
+    return m;
+  }
+
+  function quiesce(alpha, beta, ply) {
+    if (tick()) return 0;
+    const stand = evaluate();
+    if (stand >= beta || ply >= MAXPLY - 1) return stand;
+    let best = stand; if (stand > alpha) alpha = stand;
+    const moves = gen(true), sc = order(moves, 0, ply);
+    for (let i = 0; i < moves.length; i++) {
+      const m = pick(moves, sc, i);
+      if (stand + VAL[Math.abs(b[m & 255])] + 250 < alpha) continue;
+      if (!make(m)) continue;
+      const v = -quiesce(-beta, -alpha, ply + 1);
+      unmake();
+      if (stop) return 0;
+      if (v > best) { best = v; if (v > alpha) alpha = v; if (v >= beta) break; }
+    }
+    return best;
+  }
+
+  function search(depth, alpha, beta, ply, allowNull) {
+    if (tick()) return 0;
+    const rep = repetition(1);
+    if (rep) return rep === 1 ? 0 : rep === 2 ? BANNED : -BANNED;
+    if (CLOCK[n] >= 120) return 0;
+    const inC = CHK[n], pv = beta - alpha > 1;
+    if (inC && ply < rootDepth * 2) depth++;
+    if (depth <= 0 || ply >= MAXPLY - 1) return quiesce(alpha, beta, ply);
+
+    const slot = H1[n] & (TT - 1), info = ttInfo[slot];
+    let tt = 0;
+    if (info && ttKey[slot] === H2[n]) {
+      tt = ttMove[slot];
+      if (!pv && (info >> 2) >= depth) {
+        let v = ttScore[slot]; v = v > WIN ? v - ply : v < -WIN ? v + ply : v;
+        const flag = info & 3;
+        if (flag === 1 || (flag === 2 && v >= beta) || (flag === 3 && v <= alpha)) return v;
+      }
+    }
+    const still = strong && !pv && !inC && Math.abs(beta) < BANNED - 1000 ? evaluate() : null;
+    if (still !== null && depth <= 4 && still - 110 * depth >= beta) return still;
+    if (allowNull && !pv && !inC && depth >= 3 && (still === null ? evaluate() : still) >= beta && SQS.some(s => { const p = b[s] * side; return p > 3 && p < 7; })) {
+      makeNull();
+      const v = -search(depth - (strong ? 4 + (depth >> 2) : 3), -beta, -beta + 1, ply + 1, false);
+      n--; side = -side;
+      if (stop) return 0;
+      if (v >= beta) return v > WIN ? beta : v;
+    }
+
+    const moves = gen(false), sc = order(moves, tt, ply), alpha0 = alpha;
+    let best = -INF, bestMove = 0, legal = 0;
+    for (let i = 0; i < moves.length; i++) {
+      const m = pick(moves, sc, i), quiet = !b[m & 255];
+      if (!make(m)) continue;
+      legal++;
+      if (still !== null && quiet && legal > 1 && !CHK[n] && depth <= 4 && best > -WIN
+        && (still + 90 + 110 * depth <= alpha || legal > 6 + depth * depth * 3)) { unmake(); if (still > best && still + 90 + 110 * depth <= alpha) best = still; continue; }
+      let v;
+      if (legal === 1) v = -search(depth - 1, -beta, -alpha, ply + 1, true);
+      else {
+        const cut = depth >= 3 && legal > 4 && quiet && !inC && !CHK[n] ? (strong ? Math.min(CUT[Math.min(depth, 63) << 7 | Math.min(legal, 127)], depth - 2) || 1 : legal > 14 && depth > 4 ? 2 : 1) : 0;
+        v = -search(depth - 1 - cut, -alpha - 1, -alpha, ply + 1, true);
+        if (v > alpha && (cut || v < beta)) v = -search(depth - 1, -beta, -alpha, ply + 1, true);
+      }
+      unmake();
+      if (stop) return 0;
+      if (v > best) {
+        best = v; bestMove = m;
+        if (v > alpha) alpha = v;
+        if (v >= beta) {
+          if (quiet) {
+            if (killers[ply * 2] !== m) { killers[ply * 2 + 1] = killers[ply * 2]; killers[ply * 2] = m; }
+            history[m] = Math.min(history[m] + depth * depth, 7e8);
+            if (strong) for (let j = 0; j < i; j++) if (!b[moves[j] & 255]) history[moves[j]] -= depth * depth >> 1;
+          }
+          break;
+        }
+      }
+    }
+    if (!legal) return -MATE + ply; // no legal move loses, in check or not
+    ttKey[slot] = H2[n]; ttMove[slot] = bestMove;
+    ttScore[slot] = best > WIN ? best + ply : best < -WIN ? best - ply : best;
+    ttInfo[slot] = (Math.min(depth, 63) << 2) | (best >= beta ? 2 : best > alpha0 ? 1 : 3);
+    return best;
+  }
+
+  // noise: random centipawns added to each move; slip: chance of playing any legal move.
+  const LEVELS = {
+    1: { depth: 1, ms: 1000, noise: 160, slip: .22 },
+    2: { depth: 2, ms: 1500, noise: 50, slip: .04 },
+    3: { depth: 3, ms: 2500, noise: 14, slip: 0 },
+    4: { depth: 6, ms: 1500, noise: 0, slip: 0 },
+    5: { depth: 40, ms: 5000, noise: 0, slip: 0 },
+    6: { depth: 60, ms: 15000, noise: 0, slip: 0, strong: true }
+  };
+  function think(level, override) {
+    const cfg = Object.assign({}, LEVELS[level], override), legal = legalMoves();
+    if (!legal.length) return { move: 0 };
+    if (legal.length === 1) return { move: legal[0], depth: 0, score: 0 };
+    if (Math.random() < cfg.slip) return { move: legal[Math.random() * legal.length | 0], depth: 0, score: 0 };
+    if (n < 2 && level > 2 && !TAKEN[n]) {
+      const mv = (r, c, r2, c2) => (sqOf(r, c) << 8) | sqOf(r2, c2);
+      const book = side > 0
+        ? [mv(7, 7, 7, 4), mv(7, 1, 7, 4), mv(9, 7, 7, 6), mv(9, 6, 7, 4), mv(6, 6, 5, 6)]
+        : [mv(0, 7, 2, 6), mv(0, 1, 2, 2)];
+      const ok = n === 0 && side < 0 ? [] : book.filter(m => legal.includes(m) && b[m >> 8] === (side > 0 ? [6, 6, 4, 3, 7][book.indexOf(m)] : -4));
+      if (ok.length) return { move: ok[Math.random() * ok.length | 0], depth: 0, score: 0 };
+    }
+    prepare(cfg.ms, cfg.strong);
+    let root = legal.map(m => ({ m, v: b[m & 255] ? VAL[Math.abs(b[m & 255])] : Math.random() })).sort((x, y) => y.v - x.v);
+    let result = { move: root[0].m, depth: 0, score: 0 };
+    const start = performance.now();
+    for (let d = 1; d <= cfg.depth; d++) {
+      rootDepth = d;
+      let alpha = -INF, best = null;
+      for (const e of root) {
+        make(e.m);
+        let v;
+        if (!best || cfg.noise) v = -search(d - 1, -INF, INF, 1, true);
+        else {
+          v = -search(d - 1, -alpha - 1, -alpha, 1, true);
+          if (v > alpha) v = -search(d - 1, -INF, -alpha, 1, true);
+        }
+        unmake();
+        if (stop) break;
+        e.v = v; e.pick = v + (cfg.noise ? (Math.random() * 2 - 1) * cfg.noise : 0);
+        if (!best || e.pick > best.pick) { best = e; alpha = Math.max(alpha, v); }
+      }
+      if (best && (!stop || !cfg.noise)) {
+        result = { move: best.m, depth: stop ? d - 1 : d, score: best.v };
+        root = [best, ...root.filter(e => e !== best)];
+      }
+      if (stop || Math.abs(result.score) > WIN || performance.now() - start > cfg.ms * .55) break;
+    }
+    result.nodes = nodes;
+    return result;
+  }
+
+  function perft(d) {
+    if (!d) return 1;
+    let t = 0;
+    for (const m of gen(false)) if (make(m)) { t += perft(d - 1); unmake(); }
+    return t;
+  }
+
+  reset();
+  return {
+    reset, load, legalMoves, status, think, perft, unmake, sqOf, rowOf, colOf,
+    play(m) { return legalMoves().includes(m) && make(m); },
+    at: s => b[s], squares: SQS,
+    get side() { return side; }, get ply() { return n; },
+    get check() { return CHK[n] ? (side > 0 ? kingR : kingB) : 0; }
+  };
+};
+</script>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const NS = "http://www.w3.org/2000/svg";
+// value, name, description, mascot piece, longest search in ms
+const LEVEL_INFO = [
+  [1, "Beginner", "Often misses captures", 7, 1000],
+  [2, "Easy", "Sees simple threats", 4, 1500],
+  [3, "Medium", "Looks a few moves ahead", 3, 2500],
+  [4, "Hard", "Up to 1.5 s per move", 2, 1500],
+  [5, "Master", "Up to 5 s per move", 1, 5000],
+  [6, "Grand Master", "Up to 15 s per move", -1, 15000]
+];
+const HAN = { 1: "帥", 2: "仕", 3: "相", 4: "傌", 5: "俥", 6: "炮", 7: "兵", "-1": "將", "-2": "士", "-3": "象", "-4": "馬", "-5": "車", "-6": "砲", "-7": "卒" };
+const LETTER = " KAEHRCP", NAME = ["", "General", "Advisor", "Elephant", "Horse", "Chariot", "Cannon", "Soldier"];
+const REASON = {
+  checkmate: "Checkmate!", stalemate: "No moves left, and that loses in xiangqi.",
+  repetition: "The same position came up three times.", perpetual: "Checking over and over isn't allowed, so the checking side loses.",
+  quiet: "60 moves each without a capture.", material: "Nobody has a piece left that can attack.", time: "The clock ran out."
+};
+const colour = s => s > 0 ? "Red" : "Black";
+
+const settings = { mode: "ai", side: 1, level: 3, style: "animals", sound: true, timer: 0 };
+try { Object.assign(settings, JSON.parse(localStorage.getItem("xiangqi") || "{}")); } catch {}
+const save = () => { try { localStorage.setItem("xiangqi", JSON.stringify(settings)); } catch {} };
+
+const game = createEngine();
+let log = [], pieces = [], selected = 0, targets = [], flipped = false, result = null;
+let busy = null, hint = 0, note = "", cursor = game.sqOf(9, 4);
+let timed = 0, clock = { 1: 0, "-1": 0 }, lastTick = 0, paused = false;
+
+/* ---------- piece art, centred on 0,0 inside a radius of about 21 ---------- */
+const eye = (x, y, r = 2.5) => `<g stroke="none"><circle cx="${x}" cy="${y}" r="${r}" fill="#33263d"/><circle cx="${x + r * .3}" cy="${y - r * .35}" r="${r * .38}" fill="#fff"/></g>`;
+const cheeks = (x, y) => `<g stroke="none" fill="#ff9d9d" opacity=".8"><ellipse cx="${-x}" cy="${y}" rx="2.8" ry="1.9"/><ellipse cx="${x}" cy="${y}" rx="2.8" ry="1.9"/></g>`;
+const smile = (y, w = 3) => `<path class="smile" fill="none" d="M${-w} ${y}Q0 ${y + w * 1.1} ${w} ${y}"/>`;
+const ART = {
+  1: () => `<g fill="#c88a4d"><circle cx="-12" cy="-6" r="5.5"/><circle cx="12" cy="-6" r="5.5"/><ellipse cy="4" rx="16.5" ry="14"/></g>
+    <ellipse cy="9" rx="7.5" ry="5.6" fill="#fae3c2" stroke="none"/><ellipse cy="6.4" rx="2.7" ry="1.9" fill="#4a2c1d" stroke="none"/>
+    ${eye(-7, 2)}${eye(7, 2)}${cheeks(11.5, 7)}${smile(9.6)}<ellipse class="oh" cy="11.6" rx="2.1" ry="2.6" fill="#7b2f2f"/>
+    <path d="M-10-6L-11.5-17L-5.5-12L0-20L5.5-12L11.5-17L10-6Q0-9.5-10-6Z" fill="#ffd23f"/><circle cy="-11.5" r="1.7" fill="#ff5d5d" stroke="none"/>`,
+  2: () => `<path d="M-14-6L-14-18L-5-13Q0-14.5 5-13L14-18V-6Q18 18 0 18T-14-6Z" fill="#a67ad2"/><ellipse cy="11" rx="8.5" ry="6.5" fill="#e9d8f8" stroke="none"/>
+    <circle cx="-6.3" cy="-3" r="6.6" fill="#fff"/><circle cx="6.3" cy="-3" r="6.6" fill="#fff"/>${eye(-5.6, -2.6, 3.3)}${eye(5.6, -2.6, 3.3)}
+    <path d="M-3 2.5H3L0 7.5Z" fill="#ffa52e"/>`,
+  3: () => `<g fill="#8eaae0"><ellipse cx="-13.5" cy="-3" rx="7.8" ry="10.5"/><ellipse cx="13.5" cy="-3" rx="7.8" ry="10.5"/></g>
+    <g fill="#ffc2cf" stroke="none"><ellipse cx="-14" cy="-2.5" rx="4.3" ry="6.7"/><ellipse cx="14" cy="-2.5" rx="4.3" ry="6.7"/></g>
+    <circle cy="-2" r="12.5" fill="#b3c8f2"/><path d="M-4 3Q-3.5 13-9.5 14.5Q-12.5 15-12.5 17.5Q-12 20-8.5 19.5Q3 18.5 4 3" fill="#b3c8f2"/>
+    <path d="M-3 8.5H1.5M-4.5 12.5L-1 14.5" fill="none" opacity=".5"/>${eye(-5.5, -3.5)}${eye(5.5, -3.5)}${cheeks(8.5, 1.5)}`,
+  4: () => `<path d="M-11-10Q-19 0-13 10L-6 4ZM11-10Q19 0 13 10L6 4Z" fill="#ff9838"/><path d="M-9-10L-10.5-19L-3-14ZM9-10L10.5-19L3-14Z" fill="#fff4df"/>
+    <path d="M-10-8Q-9-15 0-15T10-8L8.5 5Q11 18 0 18T-8.5 5Z" fill="#fff4df"/><ellipse cy="11.5" rx="8.5" ry="6" fill="#ffd3bd"/>
+    <path d="M-5-16Q0-20 5-16Q6-8 0-4Q1-9-3-8Q-6-11-5-16Z" fill="#ff9838"/>
+    ${eye(-6, -1)}${eye(6, -1)}<g fill="#8a4a3a" stroke="none"><circle cx="-3" cy="9.5" r="1.2"/><circle cx="3" cy="9.5" r="1.2"/></g>${smile(12.5, 2.5)}`,
+  5: () => `<g fill="#40384f"><rect x="-15" y="7" width="8" height="9" rx="3"/><rect x="7" y="7" width="8" height="9" rx="3"/></g>
+    <path d="M-12-3L-9-14Q-8-16.5-5-16.5H5Q8-16.5 9-14L12-3Z" fill="#23a899"/><path d="M-8-4.5L-6-12.5H6L8-4.5Z" fill="#d9f5ff"/>
+    <rect x="-18" y="-5" width="36" height="16" rx="7" fill="#3cc9b8"/><circle cx="-10.5" cy="2" r="4.8" fill="#fff"/><circle cx="10.5" cy="2" r="4.8" fill="#fff"/>
+    ${eye(-10, 2.3, 2.7)}${eye(10, 2.3, 2.7)}${smile(3, 3.5)}`,
+  6: () => `<g transform="rotate(-24)"><rect x="-17" y="-10" width="30" height="16" rx="8" fill="#7884b8"/><rect x="10" y="-12.5" width="7" height="21" rx="3.5" fill="#5a659a"/>
+    ${eye(-4, -3.5)}${eye(4.5, -3.5)}<path class="smile" d="M-2.5-.2Q.3 2.800 3-.2" fill="none"/></g>
+    <circle cx="-5" cy="10" r="8.5" fill="#f2a93b"/><path d="M-5 2V18M-13 10H3" fill="none"/><circle cx="-5" cy="10" r="2.7" fill="#fff0c9"/>
+    <path d="M-13-18l1.300 2.700 2.900.4-2.100 2 .5 2.900-2.600-1.400-2.600 1.400.5-2.900-2.100-2 2.900-.4Z" fill="#ffd23f" stroke-width="1"/>`,
+  7: team => `<circle cy="4" r="14.5" fill="#ffdd55"/>${eye(-5.5, 2.5)}${eye(5.5, 2.5)}${cheeks(9.5, 7.5)}<path d="M-3.5 5.5Q0 3.5 3.5 5.5L0 10Z" fill="#ff9130"/>
+    <path d="M-12.5-3Q-12-16 0-16T12.5-3Q0-7-12.5-3Z" fill="${team}"/><path d="M-15-1.5Q0-8.5 15-1.5" fill="none" stroke-width="2.6"/><circle cy="-17" r="2.6" fill="#ffd23f"/>`
+};
+function pieceArt(p, style = settings.style) {
+  const k = Math.abs(p), rim = p > 0 ? "#cf3a30" : "#323b69", face = p > 0 ? "#ffe4d9" : "#d8e1f8";
+  let s = `<circle r="27" cy="3" fill="${p > 0 ? "#8f211a" : "#1b2145"}"/><circle r="27" fill="${rim}"/><circle r="22.5" fill="${face}"/>`;
+  if (style === "animals")
+    s += `<g stroke="#4a3850" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round">${ART[k](rim)}</g>
+      <circle cx="17" cy="17" r="11" fill="${rim}" stroke="#fff" stroke-width="1.5"/><text class="badge" x="17" y="22.5">${HAN[p]}</text>`;
+  else s += style === "latin" ? `<text class="glyph latin" y="10" fill="${rim}">${LETTER[k]}</text>` : `<text class="glyph" y="11" fill="${rim}">${HAN[p]}</text>`;
+  return s;
+}
+const icon = (p, style) => `<svg viewBox="-30 -28 60 60" aria-hidden="true">${pieceArt(p, style)}</svg>`;
+
+/* ---------- search worker ---------- */
+let worker = null, job = 0;
+const engineSource = $("engine").textContent;
+function makeWorker() {
+  try {
+    const src = engineSource + "\nconst e=createEngine();onmessage=({data:d})=>{e.reset();for(const m of d.moves)e.play(m);postMessage({id:d.id,r:e.think(d.level,d.opts)});};";
+    const url = URL.createObjectURL(new Blob([src], { type: "text/javascript" }));
+    const w = new Worker(url); URL.revokeObjectURL(url); return w;
+  } catch { return null; }
+}
+function cancelSearch() { job++; busy = null; if (worker) { worker.terminate(); worker = null; } }
+function runSearch(kind, level, opts, done) {
+  const id = ++job, began = performance.now(), moves = log.map(x => x.m);
+  busy = kind;
+  let handled = false;
+  const finish = r => {
+    if (handled) return; handled = true;
+    setTimeout(() => { if (id === job) { busy = null; done(r.move); } }, Math.max(0, Math.min(550, opts.ms) - (performance.now() - began)));
+  };
+  const local = () => setTimeout(() => {
+    if (id !== job) return;
+    const e = createEngine(); for (const m of moves) e.play(m);
+    finish(e.think(level, opts));
+  }, 60);
+  worker = worker || makeWorker();
+  if (!worker) return local();
+  worker.onmessage = ev => { if (ev.data.id === id) finish(ev.data.r); };
+  worker.onerror = () => { worker = null; local(); };
+  worker.postMessage({ id, moves, level, opts });
+}
+
+/* ---------- clocks: they start once Red has made the first move ---------- */
+const setup = $("setup");
+const clockRunning = () => timed && log.length && !result && !paused && !setup.open;
+function settle() {
+  const now = performance.now(), spent = now - lastTick; lastTick = now;
+  if (!clockRunning()) return;
+  const s = game.side, before = clock[s];
+  clock[s] = Math.max(0, before - spent);
+  if (!clock[s]) {
+    cancelSearch(); selected = 0; targets = []; hint = 0;
+    finishGame({ over: true, winner: -s, reason: "time" }); render();
+  } else if (clock[s] < 10000 && Math.ceil(before / 1000) !== Math.ceil(clock[s] / 1000)) tone(900, 900, .05, .12);
+}
+function drawClocks() {
+  for (const s of [1, -1]) {
+    const c = $("clock" + s); if (!c) continue;
+    const t = Math.ceil(clock[s] / 1000), text = `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`;
+    if (c.textContent !== text) c.textContent = text;
+    c.classList.toggle("low", t <= 30);
+  }
+}
+setInterval(() => { settle(); if (timed) drawClocks(); }, 200);
+function setPaused(on) {
+  settle(); if (result) return;
+  paused = on; $("paused").hidden = !on;
+  if (on) { cancelSearch(); selected = 0; targets = []; hint = 0; note = ""; render(); $("resume").focus(); }
+  else { advance(); $("pause").focus(); }
+}
+
+/* ---------- drawing ---------- */
+const xy = s => {
+  let r = game.rowOf(s), c = game.colOf(s);
+  if (flipped) { r = 9 - r; c = 8 - c; }
+  return [40 + c * 60, 50 + r * 60];
+};
+function el(tag, attrs, parent, text) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (text != null) e.textContent = text;
+  if (parent) parent.append(e);
+  return e;
+}
+const board = $("board");
+let layerFiles, layerMarks, layerPieces, layerTop;
+function drawBoard() {
+  board.replaceChildren();
+  el("rect", { width: 560, height: 640, fill: "#d8efb4" }, board);
+  for (const y of [50, 470]) el("rect", { x: 220, y, width: 120, height: 120, fill: "#ffeaa3" }, board);
+  const shore = "q10 -7 20 0t20 0".repeat(14), back = "q-10 7 -20 0t-20 0".repeat(14);
+  el("path", { d: `M0 296${shore}V344${back}Z`, fill: "#9adcf2" }, board);
+  el("path", { d: "M36 330q7-5 14 0t14 0M236 306q7-5 14 0t14 0M312 337q7-5 14 0t14 0M496 312q7-5 14 0t14 0", fill: "none", stroke: "#fff", "stroke-width": 3, "stroke-linecap": "round" }, board);
+  const flowers = [[70, 140, "#ff9fb8"], [490, 80, "#fff"], [190, 260, "#fff"], [430, 200, "#ffb36b"], [130, 440, "#fff"], [370, 380, "#ff9fb8"], [490, 500, "#ffb36b"], [70, 560, "#ff9fb8"], [370, 260, "#fff"], [190, 560, "#fff"]];
+  for (const [x, y, fill] of flowers) {
+    const g = el("g", { transform: `translate(${x} ${y})`, fill }, board);
+    for (let i = 0; i < 5; i++) el("circle", { cx: 4.5 * Math.cos(i * 1.2566), cy: 4.5 * Math.sin(i * 1.2566), r: 3.4 }, g);
+    el("circle", { r: 2.8, fill: "#ffd23f" }, g);
+  }
+  let d = "";
+  for (let r = 0; r < 10; r++) d += `M40 ${50 + r * 60}H520`;
+  for (let c = 0; c < 9; c++) d += c % 8 ? `M${40 + c * 60} 50V290M${40 + c * 60} 350V590` : `M${40 + c * 60} 50V590`;
+  d += "M220 50L340 170M340 50L220 170M220 470L340 590M340 470L220 590";
+  el("path", { class: "grid", d }, board);
+  el("text", { class: "river", x: 104, y: 329, "letter-spacing": 26 }, board, "楚河");
+  el("text", { class: "river", x: 356, y: 329, "letter-spacing": 26 }, board, "漢界");
+  el("g", { transform: "translate(281 320)", stroke: "#4a3850", "stroke-width": 1.4, "stroke-linejoin": "round" }, board).innerHTML =
+    `<path d="M-15 1Q-17-4-19-5Q-12-5-7-3Q-1-4 2-3Q1-14 9-14Q17-13 15-5Q15 9 0 9T-15 1Z" fill="#fff"/><path d="M15.5-9L22-7L15.5-5Z" fill="#ff9130"/><path d="M-9 0Q-3 6 3 0" fill="none"/>${eye(10.5, -8.5, 1.8)}`;
+  layerFiles = el("g", {}, board); layerMarks = el("g", {}, board);
+  layerPieces = el("g", {}, board); layerTop = el("g", { style: "pointer-events:none" }, board);
+}
+function drawFiles() {
+  layerFiles.replaceChildren();
+  const red = settings.style === "latin" ? "123456789" : "一二三四五六七八九";
+  for (let i = 0; i < 9; i++) {
+    el("text", { class: "file", x: 40 + i * 60, y: 17 }, layerFiles, flipped ? red[i] : String(i + 1));
+    el("text", { class: "file", x: 40 + i * 60, y: 635 }, layerFiles, flipped ? String(9 - i) : red[8 - i]);
+  }
+}
+function place(pc) { const [x, y] = xy(pc.sq); pc.el.style.transform = `translate(${x}px,${y}px)`; }
+function rebuildPieces() {
+  layerPieces.replaceChildren(); pieces = [];
+  for (const s of game.squares) {
+    const p = game.at(s); if (!p) continue;
+    const g = el("g", { class: "piece" }, layerPieces);
+    el("g", { class: "bob" }, g).innerHTML = pieceArt(p);
+    const pc = { el: g, p, sq: s }; pieces.push(pc); place(pc);
+  }
+}
+function bracket(s, cls) {
+  const [x, y] = xy(s); let d = "";
+  for (const a of [-1, 1]) for (const c of [-1, 1]) d += `M${x + a * 29} ${y + c * 17}V${y + c * 29}H${x + a * 17}`;
+  el("path", { class: cls, d }, layerMarks);
+}
+function star(cx, cy) {
+  let d = "";
+  for (let i = 0; i < 10; i++) {
+    const a = i * Math.PI / 5 - Math.PI / 2, R = i % 2 ? 6.5 : 13;
+    d += `${i ? "L" : "M"}${(cx + R * Math.cos(a)).toFixed(1)} ${(cy + R * Math.sin(a)).toFixed(1)}`;
+  }
+  el("path", { class: "dot", d: d + "Z" }, layerTop);
+}
+const humanTurn = () => !result && !paused && busy !== "move" && (settings.mode === "two" || game.side === settings.side);
+
+function render() {
+  layerMarks.replaceChildren(); layerTop.replaceChildren();
+  const last = log[log.length - 1], checked = game.check;
+  if (last && !hint) { bracket(last.m >> 8, "last"); bracket(last.m & 255, "last"); }
+  if (hint) { bracket(hint >> 8, "hint"); bracket(hint & 255, "hint"); }
+  if (checked) { const [cx, cy] = xy(checked); for (const c of ["check-under", "check"]) el("circle", { class: c, cx, cy, r: 30 }, layerTop); }
+  for (const t of targets) {
+    const [cx, cy] = xy(t);
+    if (game.at(t)) for (const c of ["take-under", "take"]) el("circle", { class: c, cx, cy, r: 28 }, layerTop);
+    else star(cx, cy);
+  }
+  const [x, y] = xy(cursor);
+  el("rect", { class: "cursor", x: x - 30, y: y - 30, width: 60, height: 60, rx: 10 }, layerTop);
+  board.classList.toggle("playable", humanTurn());
+  for (const pc of pieces) {
+    pc.el.classList.toggle("mine", pc.p * game.side > 0);
+    pc.el.classList.toggle("selected", pc.sq === selected);
+    pc.el.classList.toggle("worried", pc.sq === checked);
+  }
+  renderPanel();
+}
+
+function renderPanel() {
+  let title, detail = note;
+  const ai = settings.mode === "ai";
+  if (result) {
+    title = !result.winner ? "It's a draw" : ai ? (result.winner === settings.side ? "You win!" : "The computer wins this time") : `${colour(result.winner)} wins!`;
+    detail = REASON[result.reason];
+  } else if (paused) { title = "Paused"; detail = "The clocks are stopped."; }
+  else if (busy === "hint") title = "Looking for a hint…";
+  else if (ai && game.side !== settings.side) { title = "Computer is thinking…"; if (game.check) detail = `You put ${colour(game.side)} in check!`; }
+  else {
+    title = ai ? "Your turn!" : `${colour(game.side)}'s turn!`;
+    if (!detail && game.check) detail = "Check! Keep your general safe.";
+    else if (!detail && !log.length) detail = timed ? "The clocks start after this move." : "Tap a piece to see where it can go.";
+  }
+  if ($("status").textContent !== title) $("status").textContent = title;
+  if ($("detail").textContent !== detail) $("detail").textContent = detail;
+  $("undo").disabled = paused || !canUndo();
+  $("hint").disabled = !humanTurn() || !!busy;
+  $("pause").hidden = !timed; $("pause").disabled = paused || !!result || !log.length;
+  $("levelRow").hidden = !ai;
+  $("level").value = settings.level;
+
+  $("players").innerHTML = (flipped ? [1, -1] : [-1, 1]).map(s => {
+    const caps = log.filter(x => x.taken * s < 0).map(x => x.taken).sort((a, b) => Math.abs(a) - Math.abs(b));
+    const name = ai ? `${s === settings.side ? "You" : "Computer"} (${colour(s)})` : colour(s);
+    const label = caps.length ? `Captured: ${caps.map(p => NAME[Math.abs(p)]).join(", ")}` : "Nothing captured yet";
+    return `<div class="player${!result && game.side === s ? " active" : ""}">${icon(s)}<div>${name}
+      <div class="caps" role="img" aria-label="${label}">${caps.map(p => icon(p)).join("")}</div></div>${timed ? `<span class="clock" id="clock${s}"></span>` : ""}</div>`;
+  }).join("");
+  drawClocks();
+
+  const list = $("moves"); list.replaceChildren();
+  if (!log.length) { const li = document.createElement("li"); li.className = "empty"; li.textContent = "No moves yet. Red goes first."; list.append(li); }
+  for (let i = 0; i < log.length; i += 2) {
+    const li = document.createElement("li");
+    for (const t of [i / 2 + 1 + ".", log[i], log[i + 1]]) {
+      const sp = document.createElement("span");
+      sp.textContent = typeof t === "string" ? t : t ? (settings.style === "latin" ? t.wxf : t.han) : "";
+      li.append(sp);
+    }
+    list.append(li);
+  }
+  list.scrollTop = list.scrollHeight;
+}
+
+/* ---------- notation (炮二平五 / C2=5) ---------- */
+function notation(m) {
+  const f = m >> 8, t = m & 255, p = game.at(f), k = Math.abs(p), s = Math.sign(p);
+  const file = c => s > 0 ? 9 - c : c + 1;
+  const fr = game.rowOf(f), fc = game.colOf(f), tr = game.rowOf(t), tc = game.colOf(t);
+  const forward = (fr - tr) * s;
+  const mates = k > 3 ? game.squares.filter(q => q !== f && game.at(q) === p && game.colOf(q) === fc) : [];
+  const ahead = mates.filter(q => (fr - game.rowOf(q)) * s > 0).length;
+  const digit = v => s > 0 ? "一二三四五六七八九"[v - 1] : String(v);
+  const value = forward === 0 || [2, 3, 4].includes(k) ? file(tc) : Math.abs(forward);
+  const pos = !mates.length ? "" : !ahead ? "front" : ahead === mates.length ? "rear" : "middle";
+  const L = LETTER[k], C = HAN[p];
+  const wxf = (pos === "front" ? "+" + L : pos === "rear" ? "-" + L : L + file(fc)) + (forward > 0 ? "+" : forward < 0 ? "-" : "=") + value;
+  const han = (pos ? { front: "前", rear: "後", middle: "中" }[pos] + C : C + digit(file(fc))) + (forward > 0 ? "進" : forward < 0 ? "退" : "平") + digit(value);
+  return { wxf, han };
+}
+
+/* ---------- sound and celebration ---------- */
+let audio;
+function tone(from, to, length, volume, delay = 0) {
+  if (!settings.sound) return;
+  try {
+    audio = audio || new AudioContext();
+    const t = audio.currentTime + delay, o = audio.createOscillator(), g = audio.createGain();
+    o.frequency.setValueAtTime(from, t); o.frequency.exponentialRampToValueAtTime(to, t + length);
+    g.gain.setValueAtTime(volume, t); g.gain.exponentialRampToValueAtTime(.001, t + length);
+    o.connect(g).connect(audio.destination); o.start(t); o.stop(t + length);
+  } catch {}
+}
+function finishGame(r) {
+  result = r;
+  if (!r.winner || (settings.mode === "ai" && r.winner !== settings.side)) return;
+  [523, 659, 784, 1047].forEach((f, i) => tone(f, f, .3, .22, .15 + i * .13));
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  for (let i = 0; i < 70; i++) {
+    const c = document.createElement("i"); c.className = "confetti";
+    c.style.cssText = `left:${Math.random() * 100}vw;background:${["#ff6b6b", "#ffd23f", "#3cc9b8", "#a67ad2", "#5fa8f5"][i % 5]};--dx:${Math.random() * 160 - 80}px;--rot:${Math.random() * 1400 - 700}deg;animation-duration:${2 + Math.random() * 2}s;animation-delay:${Math.random() * .7}s`;
+    c.onanimationend = () => c.remove(); document.body.append(c);
+  }
+}
+
+/* ---------- play ---------- */
+function play(m) {
+  settle(); if (result) return;
+  const f = m >> 8, t = m & 255, taken = game.at(t), text = notation(m), before = { ...clock };
+  if (!game.play(m)) return;
+  log.push({ m, taken, before, ...text });
+  const victim = pieces.find(x => x.sq === t), mover = pieces.find(x => x.sq === f);
+  if (victim) { victim.el.remove(); pieces.splice(pieces.indexOf(victim), 1); }
+  layerPieces.append(mover.el); mover.el.getBoundingClientRect();
+  mover.sq = t; place(mover);
+  selected = 0; targets = []; hint = 0; note = "";
+  if (taken) { tone(300, 900, .12, .3); tone(600, 1300, .12, .2, .09); } else tone(380, 620, .09, .3);
+  const st = game.status(); if (st.over) finishGame(st);
+  advance();
+}
+function advance() {
+  if (!result && settings.mode === "ai" && game.side !== settings.side) {
+    const longest = LEVEL_INFO[settings.level - 1][4];
+    // On a timed game the computer budgets its clock so it doesn't lose by thinking too long.
+    runSearch("move", settings.level, { ms: timed ? Math.min(longest, clock[game.side] / 30) : longest }, play);
+  }
+  render();
+}
+function choose(s) {
+  cursor = s;
+  if (!humanTurn()) return render();
+  if (busy === "hint") cancelSearch();
+  if (selected && targets.includes(s)) return play((selected << 8) | s);
+  note = "";
+  if (s !== selected && game.at(s) * game.side > 0) {
+    selected = s; hint = 0;
+    targets = game.legalMoves().filter(m => m >> 8 === s).map(m => m & 255);
+    if (!targets.length) note = game.check ? "That piece can't stop the check." : "That piece can't move right now.";
+  } else { selected = 0; targets = []; }
+  render();
+}
+const canUndo = () => log.length >= (settings.mode === "ai" && settings.side < 0 ? 2 : 1);
+function undo() {
+  if (!canUndo()) return;
+  cancelSearch();
+  do { game.unmake(); clock = log.pop().before; } while (settings.mode === "ai" && game.side !== settings.side);
+  selected = 0; targets = []; hint = 0; note = ""; result = null; lastTick = performance.now();
+  rebuildPieces(); render();
+}
+function newGame() {
+  cancelSearch();
+  game.reset(); log = []; selected = 0; targets = []; hint = 0; note = ""; result = null;
+  timed = settings.timer * 60000; clock = { 1: timed, "-1": timed }; paused = false; $("paused").hidden = true;
+  flipped = settings.mode === "ai" && settings.side < 0;
+  cursor = flipped ? game.sqOf(0, 4) : game.sqOf(9, 4);
+  drawFiles(); rebuildPieces(); advance();
+}
+
+/* ---------- controls ---------- */
+board.addEventListener("click", ev => {
+  const pt = new DOMPoint(ev.clientX, ev.clientY).matrixTransform(board.getScreenCTM().inverse());
+  let c = Math.round((pt.x - 40) / 60), r = Math.round((pt.y - 50) / 60);
+  if (c < 0 || c > 8 || r < 0 || r > 9) return;
+  if (flipped) { r = 9 - r; c = 8 - c; }
+  choose(game.sqOf(r, c));
+});
+board.addEventListener("keydown", ev => {
+  if (paused) return;
+  const step = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] }[ev.key];
+  if (step) {
+    ev.preventDefault();
+    const k = flipped ? -1 : 1, r = game.rowOf(cursor) + step[0] * k, c = game.colOf(cursor) + step[1] * k;
+    if (r < 0 || r > 9 || c < 0 || c > 8) return;
+    cursor = game.sqOf(r, c);
+    const p = game.at(cursor);
+    note = `${p ? `${colour(p)} ${NAME[Math.abs(p)]}` : "Empty"}, file ${c + 1}, rank ${10 - r}${targets.includes(cursor) ? ", can move here" : ""}`;
+    render();
+  } else if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); choose(cursor); }
+  else if (ev.key === "Escape") { selected = 0; targets = []; note = ""; render(); }
+});
+$("undo").onclick = undo;
+$("pause").onclick = () => setPaused(true);
+$("resume").onclick = () => setPaused(false);
+$("flip").onclick = () => { flipped = !flipped; drawFiles(); pieces.forEach(place); render(); };
+$("hint").onclick = () => {
+  selected = 0; targets = [];
+  runSearch("hint", 5, { ms: 1200 }, m => { hint = m; note = `Try your ${NAME[Math.abs(game.at(m >> 8))].toLowerCase()}!`; render(); });
+  render();
+};
+for (const [v, name, desc, mascot] of LEVEL_INFO) {
+  $("level").add(new Option(name, v));
+  $("levelChoices").insertAdjacentHTML("beforeend", `<label><input type="radio" name="level" value="${v}">${icon(mascot, "animals")}${name}<small>${desc}</small></label>`);
+}
+$("pausedArt").innerHTML = icon(1, "animals");
+$("level").onchange = ev => { settings.level = +ev.target.value; save(); };
+$("style").value = settings.style; $("sound").checked = settings.sound;
+$("style").onchange = ev => { settings.style = ev.target.value; save(); drawFiles(); rebuildPieces(); render(); };
+$("sound").onchange = ev => { settings.sound = ev.target.checked; save(); };
+
+const form = setup.querySelector("form");
+const syncSetup = () => { for (const f of form.querySelectorAll("[data-ai]")) f.disabled = form.elements.mode.value === "two"; };
+form.addEventListener("change", syncSetup);
+$("new").onclick = () => {
+  settle();
+  for (const k of ["mode", "side", "level", "timer"]) form.elements[k].value = settings[k];
+  syncSetup(); setup.returnValue = ""; setup.showModal();
+};
+$("cancel").onclick = () => setup.close();
+setup.addEventListener("close", () => {
+  lastTick = performance.now();
+  if (setup.returnValue !== "start") return;
+  settings.mode = form.elements.mode.value;
+  for (const k of ["side", "level", "timer"]) settings[k] = +form.elements[k].value;
+  save(); newGame();
+});
+
+drawBoard(); newGame();
+</script>
+</body>
+</html>
